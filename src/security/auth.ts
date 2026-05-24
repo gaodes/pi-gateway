@@ -13,7 +13,7 @@ interface AllowlistEntry {
   note?: string;
 }
 
-interface PairingCode {
+interface _PairingCode {
   code: string;
   platform: Platform;
   userId: string;
@@ -94,21 +94,24 @@ export async function approvePairingCode(code: string): Promise<boolean> {
 
   const entry = database.query(`
     SELECT * FROM pairing_codes WHERE code = ? AND used = 0 AND expires_at > ?
-  `).get(code, Date.now()) as unknown as PairingCode | undefined;
+  `).get(code, Date.now()) as Record<string, unknown> | undefined;
 
   if (!entry) {
     console.log(`[Security] Pairing code ${code} not found or expired`);
     return false;
   }
 
+  const ePlatform = entry.platform as string;
+  const eUserId = entry.user_id as string;
+
   database.run(`
     INSERT OR IGNORE INTO allowlist (platform, user_id, added_at)
     VALUES (?, ?, ?)
-  `, [entry.platform, entry.userId, Date.now()]);
+  `, [ePlatform, eUserId, Date.now()]);
 
   database.run("UPDATE pairing_codes SET used = 1 WHERE code = ?", [code]);
 
-  console.log(`[Security] Approved pairing: ${entry.platform}/${entry.userId}`);
+  console.log(`[Security] Approved pairing: ${ePlatform}/${eUserId}`);
   return true;
 }
 
@@ -119,14 +122,14 @@ export async function listPendingPairingCodes(): Promise<Array<{code: string; pl
   const rows = database.query(`
     SELECT * FROM pairing_codes WHERE used = 0 AND expires_at > ?
     ORDER BY created_at ASC
-  `).all(now) as unknown as PairingCode[];
+  `).all(now) as Record<string, unknown>[];
 
   return rows.map(row => ({
-    code: row.code,
-    platform: row.platform,
-    userId: row.userId,
-    createdAt: row.createdAt,
-    expiresIn: Math.max(0, row.expiresAt - now),
+    code: row.code as string,
+    platform: row.platform as Platform,
+    userId: row.user_id as string,
+    createdAt: row.created_at as number,
+    expiresIn: Math.max(0, (row.expires_at as number) - now),
   }));
 }
 
@@ -180,9 +183,12 @@ export async function checkRateLimit(identifier: string, maxRequests: number = 6
 
   const entry = database.query(`
     SELECT * FROM rate_limits WHERE identifier = ?
-  `).get(identifier) as unknown as RateLimitEntry | undefined;
+  `).get(identifier) as Record<string, unknown> | undefined;
 
-  if (!entry || now - entry.windowStart > windowMs) {
+  const windowStart = (entry?.window_start as number) ?? 0;
+  const count = (entry?.count as number) ?? 0;
+
+  if (!entry || now - windowStart > windowMs) {
     database.run(`
       INSERT OR REPLACE INTO rate_limits (identifier, count, window_start)
       VALUES (?, 1, ?)
@@ -190,7 +196,7 @@ export async function checkRateLimit(identifier: string, maxRequests: number = 6
     return true;
   }
 
-  if (entry.count >= maxRequests) {
+  if (count >= maxRequests) {
     console.log(`[Security] Rate limit exceeded for ${identifier}`);
     return false;
   }

@@ -1,0 +1,16 @@
+{
+	"version": 1,
+	"updatedAt": "2026-05-24T03:59:49+0300",
+	"creationMethod": "fork",
+	"primary": {
+		"name": "@0xkobold/pi-gateway",
+		"type": "git",
+		"url": "https://github.com/0xKobold/0xkobolds/tree/master/packages/pi-gateway",
+		"repo": "https://github.com/0xKobold/0xkobolds",
+		"license": "MIT",
+		"relationship": "fork",
+		"upstreamVersion": "0.6.0"
+	},
+	"inspirations": [],
+	"localEnhancements": []
+}

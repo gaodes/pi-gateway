@@ -14,6 +14,7 @@ import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { randomBytes } from "node:crypto";
+import { spawn } from "node:child_process";
 
 import {
   initSessionStore,
@@ -45,7 +46,7 @@ import { TwitchAdapter } from "./adapters/twitch.js";
 import { TelegramAdapter } from "./adapters/telegram.js";
 import { SlackAdapter } from "./adapters/slack.js";
 import { WhatsAppAdapter } from "./adapters/whatsapp.js";
-import { BaseAdapter, type AdapterCallbacks, type PlatformMessage } from "./adapters/base.js";
+import type { BaseAdapter, AdapterCallbacks, PlatformMessage } from "./adapters/base.js";
 
 const KOBOLD_DIR = join(homedir(), ".0xkobold");
 const CONFIG_DIR = join(KOBOLD_DIR, "gateway");
@@ -115,9 +116,9 @@ const DEFAULT_CONFIG: GatewayConfig = {
 
 let config: GatewayConfig = { ...DEFAULT_CONFIG };
 let running = false;
-let adapters = new Map<string, BaseAdapter>();
-let clients = new Map<string, WebSocket>();
-let sessions = new Map<string, SessionConfig>();
+const adapters = new Map<string, BaseAdapter>();
+const clients = new Map<string, WebSocket>();
+const sessions = new Map<string, SessionConfig>();
 let server: ReturnType<typeof createServer> | null = null;
 let wss: WebSocketServer | null = null;
 let rpcProcess: any = null;
@@ -176,8 +177,6 @@ function broadcastClients(event: string, data: unknown): void {
 }
 
 function createRpcProcess(): any {
-  const { spawn } = require("node:child_process");
-
   const proc = spawn("pi", ["--mode", "rpc", "--json"], {
     stdio: ["pipe", "pipe", "pipe"],
     env: { ...process.env, OLLAMA_HOST: process.env.OLLAMA_HOST || "localhost:11434" },
